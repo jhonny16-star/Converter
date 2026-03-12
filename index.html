@@ -1,0 +1,768 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Convertidor de Temperatura</title>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&display=swap" rel="stylesheet"/>
+  <style>
+    /* ══ RESET & BASE ══════════════════════════════════════════ */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:       #080c10;
+      --bg2:      #0d1219;
+      --bg3:      #121920;
+      --bg4:      #1a2333;
+      --border:   #1e2d3d;
+      --text:     #cdd9e5;
+      --muted:    #4d6073;
+      --bright:   #ffffff;
+
+      --c-col:    #38bdf8;  /* Celsius  — cian */
+      --c-glow:   #0ea5e9;
+      --c-dim:    #0c3a52;
+
+      --f-col:    #fb923c;  /* Fahrenheit — naranja */
+      --f-glow:   #ea580c;
+      --f-dim:    #4a1c06;
+
+      --k-col:    #c084fc;  /* Kelvin — púrpura */
+      --k-glow:   #a855f7;
+      --k-dim:    #3b1260;
+
+      --tube-w:   28px;
+      --tube-h:   260px;
+    }
+
+    html { height: 100%; }
+
+    body {
+      min-height: 100%;
+      background: var(--bg);
+      font-family: 'Share Tech Mono', monospace;
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      overflow-x: hidden;
+      padding-bottom: 40px;
+    }
+
+    /* ── Background grid ── */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(56,189,248,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(56,189,248,0.03) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ── Glowing orbs ── */
+    .orb {
+      position: fixed;
+      border-radius: 50%;
+      filter: blur(80px);
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0.15;
+    }
+    .orb-c { width:360px; height:360px; background:var(--c-glow); top:-80px; left:-80px; }
+    .orb-f { width:300px; height:300px; background:var(--f-glow); bottom:-60px; right:-60px; }
+    .orb-k { width:240px; height:240px; background:var(--k-glow); top:40%; left:45%; }
+
+    /* ══ LAYOUT ════════════════════════════════════════════════ */
+    .wrapper { position: relative; z-index: 1; width: 100%; max-width: 920px; padding: 0 20px; }
+
+    /* ══ HEADER ════════════════════════════════════════════════ */
+    header {
+      text-align: center;
+      padding: 48px 0 36px;
+    }
+    .header-eyebrow {
+      font-size: 11px;
+      letter-spacing: 5px;
+      color: var(--muted);
+      text-transform: uppercase;
+      margin-bottom: 12px;
+    }
+    header h1 {
+      font-family: 'Orbitron', monospace;
+      font-size: clamp(22px, 4vw, 38px);
+      font-weight: 900;
+      letter-spacing: 2px;
+      color: var(--bright);
+      text-shadow: 0 0 40px rgba(56,189,248,0.4);
+      line-height: 1.1;
+    }
+    header h1 span { color: var(--c-col); }
+    .header-sub {
+      margin-top: 10px;
+      font-size: 12px;
+      color: var(--muted);
+      letter-spacing: 2px;
+    }
+
+    /* ══ THERMOMETERS ROW ═══════════════════════════════════════ */
+    .thermos-row {
+      display: flex;
+      justify-content: center;
+      gap: 24px;
+      flex-wrap: wrap;
+      margin-bottom: 32px;
+    }
+
+    /* ══ SINGLE THERMOMETER CARD ════════════════════════════════ */
+    .thermo-card {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 28px 22px 22px;
+      width: 220px;
+      position: relative;
+      transition: transform 0.3s ease, box-shadow 0.3s ease;
+      animation: cardIn 0.6s ease both;
+    }
+    .thermo-card:nth-child(2) { animation-delay: 0.1s; }
+    .thermo-card:nth-child(3) { animation-delay: 0.2s; }
+
+    @keyframes cardIn {
+      from { opacity:0; transform: translateY(30px); }
+      to   { opacity:1; transform: translateY(0); }
+    }
+
+    .thermo-card:hover { transform: translateY(-4px); }
+    .thermo-card.celsius  { --col: var(--c-col); --glow: var(--c-glow); --dim: var(--c-dim); }
+    .thermo-card.fahrenheit { --col: var(--f-col); --glow: var(--f-glow); --dim: var(--f-dim); }
+    .thermo-card.kelvin   { --col: var(--k-col); --glow: var(--k-glow); --dim: var(--k-dim); }
+
+    .thermo-card:hover {
+      box-shadow: 0 0 40px -10px var(--glow);
+      border-color: var(--col);
+    }
+
+    /* Scale label */
+    .scale-label {
+      font-family: 'Orbitron', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 3px;
+      color: var(--col);
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+
+    /* Big value display */
+    .value-display {
+      font-family: 'Orbitron', monospace;
+      font-size: 36px;
+      font-weight: 900;
+      color: var(--bright);
+      line-height: 1;
+      transition: color 0.4s, text-shadow 0.4s;
+      text-shadow: 0 0 20px var(--glow);
+    }
+    .unit-label {
+      font-size: 13px;
+      color: var(--col);
+      margin-bottom: 20px;
+      letter-spacing: 1px;
+    }
+
+    /* ══ SVG THERMOMETER ════════════════════════════════════════ */
+    .thermo-svg-wrap {
+      position: relative;
+      width: 60px;
+      height: 320px;
+      margin-bottom: 16px;
+    }
+    .thermo-svg-wrap svg { overflow: visible; }
+
+    /* ══ RANGE SLIDER ════════════════════════════════════════════ */
+    .slider-wrap {
+      width: 100%;
+      padding: 0 4px;
+      margin-top: 4px;
+    }
+
+    input[type=range] {
+      -webkit-appearance: none;
+      width: 100%;
+      height: 6px;
+      border-radius: 4px;
+      background: var(--bg4);
+      outline: none;
+      cursor: pointer;
+      transition: background 0.3s;
+    }
+    input[type=range]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: var(--col);
+      box-shadow: 0 0 10px var(--glow);
+      border: 2px solid var(--bright);
+      cursor: grab;
+      transition: transform 0.15s, box-shadow 0.15s;
+    }
+    input[type=range]::-webkit-slider-thumb:active {
+      cursor: grabbing;
+      transform: scale(1.3);
+      box-shadow: 0 0 20px var(--glow);
+    }
+    input[type=range]::-moz-range-thumb {
+      width: 20px; height: 20px;
+      border-radius: 50%;
+      background: var(--col);
+      box-shadow: 0 0 10px var(--glow);
+      border: 2px solid var(--bright);
+      cursor: grab;
+    }
+
+    .range-labels {
+      display: flex;
+      justify-content: space-between;
+      font-size: 10px;
+      color: var(--muted);
+      margin-top: 6px;
+      padding: 0 2px;
+    }
+
+    /* ══ MANUAL INPUT PANEL ══════════════════════════════════════ */
+    .manual-panel {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 28px 32px;
+      width: 100%;
+      max-width: 720px;
+      margin: 0 auto 32px;
+      animation: cardIn 0.6s 0.3s ease both;
+    }
+
+    .panel-title {
+      font-size: 10px;
+      letter-spacing: 4px;
+      color: var(--muted);
+      text-transform: uppercase;
+      margin-bottom: 20px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .panel-title::before {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: var(--border);
+    }
+    .panel-title::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: var(--border);
+    }
+
+    .inputs-row {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .input-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      flex: 1;
+      min-width: 140px;
+    }
+    .input-group label {
+      font-size: 10px;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+    }
+    .input-group.celsius   label { color: var(--c-col); }
+    .input-group.fahrenheit label { color: var(--f-col); }
+    .input-group.kelvin    label { color: var(--k-col); }
+
+    .input-group input {
+      background: var(--bg3);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-family: 'Orbitron', monospace;
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--bright);
+      text-align: center;
+      outline: none;
+      width: 100%;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    .input-group.celsius   input:focus { border-color: var(--c-col); box-shadow: 0 0 0 3px rgba(56,189,248,0.15); }
+    .input-group.fahrenheit input:focus { border-color: var(--f-col); box-shadow: 0 0 0 3px rgba(251,146,60,0.15); }
+    .input-group.kelvin    input:focus { border-color: var(--k-col); box-shadow: 0 0 0 3px rgba(192,132,252,0.15); }
+
+    .apply-btn {
+      margin-top: 20px;
+      width: 100%;
+      padding: 14px;
+      border: none;
+      border-radius: 12px;
+      background: linear-gradient(135deg, var(--c-glow), var(--k-glow));
+      color: white;
+      font-family: 'Orbitron', monospace;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 3px;
+      cursor: pointer;
+      transition: opacity 0.2s, transform 0.1s;
+    }
+    .apply-btn:hover  { opacity: 0.9; }
+    .apply-btn:active { transform: scale(0.98); }
+
+    .hint {
+      margin-top: 12px;
+      text-align: center;
+      font-size: 10px;
+      color: var(--muted);
+      letter-spacing: 1px;
+    }
+
+    /* ══ TEMP BADGE (phase) ═════════════════════════════════════ */
+    .phase-badge {
+      margin-top: 10px;
+      font-size: 10px;
+      letter-spacing: 2px;
+      padding: 4px 12px;
+      border-radius: 20px;
+      background: var(--bg4);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      transition: all 0.4s;
+    }
+
+    /* ══ FOOTER ═════════════════════════════════════════════════ */
+    footer {
+      font-size: 10px;
+      color: var(--muted);
+      letter-spacing: 2px;
+      text-align: center;
+      padding: 16px 0;
+    }
+    footer a { color: var(--c-col); text-decoration: none; }
+
+    /* ══ MERCURY ANIMATION ══════════════════════════════════════ */
+    .mercury-fill {
+      transition: height 0.35s cubic-bezier(0.34,1.56,0.64,1),
+                  y      0.35s cubic-bezier(0.34,1.56,0.64,1),
+                  fill   0.4s ease;
+    }
+    .bulb-fill { transition: fill 0.4s ease; }
+
+    /* Pulse on value change */
+    @keyframes valuePop {
+      0%   { transform: scale(1); }
+      40%  { transform: scale(1.12); }
+      100% { transform: scale(1); }
+    }
+    .pop { animation: valuePop 0.3s ease; }
+
+    /* ══ RESPONSIVE ═════════════════════════════════════════════ */
+    @media (max-width: 600px) {
+      .thermos-row { gap: 14px; }
+      .thermo-card { width: 160px; padding: 18px 14px 16px; }
+      .value-display { font-size: 26px; }
+      .thermo-svg-wrap { height: 240px; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- Background orbs -->
+<div class="orb orb-c"></div>
+<div class="orb orb-f"></div>
+<div class="orb orb-k"></div>
+
+<div class="wrapper">
+
+  <!-- ══ HEADER ══════════════════════════════════════════════ -->
+  <header>
+    <p class="header-eyebrow">Herramienta científica</p>
+    <h1>🌡 CONVERTIDOR DE<br><span>TEMPERATURA</span></h1>
+    <p class="header-sub">Celsius · Fahrenheit · Kelvin — sincronización en tiempo real</p>
+  </header>
+
+  <!-- ══ THERMOMETERS ═════════════════════════════════════════ -->
+  <div class="thermos-row">
+
+    <!-- CELSIUS -->
+    <div class="thermo-card celsius" id="card-C">
+      <div class="scale-label">Celsius</div>
+      <div class="value-display" id="val-C">25.0</div>
+      <div class="unit-label">°C</div>
+      <div class="thermo-svg-wrap">
+        <svg id="svg-C" viewBox="0 0 60 320" width="60" height="320">
+          <defs>
+            <linearGradient id="tubeGrad-C" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%"   stop-color="#0d1219"/>
+              <stop offset="30%"  stop-color="#1a2333"/>
+              <stop offset="100%" stop-color="#0d1219"/>
+            </linearGradient>
+            <linearGradient id="mercGrad-C" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%"   stop-color="#38bdf8" id="mgL-C"/>
+              <stop offset="100%" stop-color="#7dd3fc" id="mgR-C"/>
+            </linearGradient>
+            <filter id="glow-C">
+              <feGaussianBlur stdDeviation="3" result="blur"/>
+              <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+            </filter>
+          </defs>
+          <!-- Tube background -->
+          <rect x="22" y="10" width="16" height="250" rx="8" fill="url(#tubeGrad-C)" stroke="#1e2d3d" stroke-width="1"/>
+          <!-- Tick marks -->
+          <g id="ticks-C" stroke="#4d6073" stroke-width="1"></g>
+          <!-- Mercury fill -->
+          <rect id="mercury-C" class="mercury-fill" x="25" y="185" width="10" height="75" rx="4" fill="url(#mercGrad-C)" filter="url(#glow-C)"/>
+          <!-- Tube glass shine -->
+          <rect x="23" y="12" width="3" height="246" rx="1.5" fill="rgba(255,255,255,0.06)"/>
+          <!-- Bulb -->
+          <circle cx="30" cy="290" r="20" fill="#121920" stroke="#1e2d3d" stroke-width="1"/>
+          <circle id="bulb-C" class="bulb-fill" cx="30" cy="290" r="16" fill="#38bdf8" filter="url(#glow-C)"/>
+          <circle cx="24" cy="284" r="4" fill="rgba(255,255,255,0.2)"/>
+          <!-- Level indicator line -->
+          <line id="level-C" x1="16" y1="185" x2="44" y2="185" stroke="#38bdf8" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <div class="slider-wrap">
+        <input type="range" id="slider-C" min="-50" max="150" step="0.1" value="25">
+        <div class="range-labels"><span>-50°C</span><span>150°C</span></div>
+      </div>
+      <div class="phase-badge" id="phase-C">TEMPLADO</div>
+    </div>
+
+    <!-- FAHRENHEIT -->
+    <div class="thermo-card fahrenheit" id="card-F">
+      <div class="scale-label">Fahrenheit</div>
+      <div class="value-display" id="val-F">77.0</div>
+      <div class="unit-label">°F</div>
+      <div class="thermo-svg-wrap">
+        <svg id="svg-F" viewBox="0 0 60 320" width="60" height="320">
+          <defs>
+            <linearGradient id="tubeGrad-F" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%"   stop-color="#0d1219"/>
+              <stop offset="30%"  stop-color="#1a2333"/>
+              <stop offset="100%" stop-color="#0d1219"/>
+            </linearGradient>
+            <linearGradient id="mercGrad-F" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%"   stop-color="#fb923c" id="mgL-F"/>
+              <stop offset="100%" stop-color="#fed7aa" id="mgR-F"/>
+            </linearGradient>
+            <filter id="glow-F">
+              <feGaussianBlur stdDeviation="3" result="blur"/>
+              <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+            </filter>
+          </defs>
+          <rect x="22" y="10" width="16" height="250" rx="8" fill="url(#tubeGrad-F)" stroke="#1e2d3d" stroke-width="1"/>
+          <g id="ticks-F" stroke="#4d6073" stroke-width="1"></g>
+          <rect id="mercury-F" class="mercury-fill" x="25" y="185" width="10" height="75" rx="4" fill="url(#mercGrad-F)" filter="url(#glow-F)"/>
+          <rect x="23" y="12" width="3" height="246" rx="1.5" fill="rgba(255,255,255,0.06)"/>
+          <circle cx="30" cy="290" r="20" fill="#121920" stroke="#1e2d3d" stroke-width="1"/>
+          <circle id="bulb-F" class="bulb-fill" cx="30" cy="290" r="16" fill="#fb923c" filter="url(#glow-F)"/>
+          <circle cx="24" cy="284" r="4" fill="rgba(255,255,255,0.2)"/>
+          <line id="level-F" x1="16" y1="185" x2="44" y2="185" stroke="#fb923c" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <div class="slider-wrap">
+        <input type="range" id="slider-F" min="-58" max="302" step="0.1" value="77">
+        <div class="range-labels"><span>-58°F</span><span>302°F</span></div>
+      </div>
+      <div class="phase-badge" id="phase-F">TEMPLADO</div>
+    </div>
+
+    <!-- KELVIN -->
+    <div class="thermo-card kelvin" id="card-K">
+      <div class="scale-label">Kelvin</div>
+      <div class="value-display" id="val-K">298.15</div>
+      <div class="unit-label">K</div>
+      <div class="thermo-svg-wrap">
+        <svg id="svg-K" viewBox="0 0 60 320" width="60" height="320">
+          <defs>
+            <linearGradient id="tubeGrad-K" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%"   stop-color="#0d1219"/>
+              <stop offset="30%"  stop-color="#1a2333"/>
+              <stop offset="100%" stop-color="#0d1219"/>
+            </linearGradient>
+            <linearGradient id="mercGrad-K" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%"   stop-color="#c084fc" id="mgL-K"/>
+              <stop offset="100%" stop-color="#e9d5ff" id="mgR-K"/>
+            </linearGradient>
+            <filter id="glow-K">
+              <feGaussianBlur stdDeviation="3" result="blur"/>
+              <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+            </filter>
+          </defs>
+          <rect x="22" y="10" width="16" height="250" rx="8" fill="url(#tubeGrad-K)" stroke="#1e2d3d" stroke-width="1"/>
+          <g id="ticks-K" stroke="#4d6073" stroke-width="1"></g>
+          <rect id="mercury-K" class="mercury-fill" x="25" y="185" width="10" height="75" rx="4" fill="url(#mercGrad-K)" filter="url(#glow-K)"/>
+          <rect x="23" y="12" width="3" height="246" rx="1.5" fill="rgba(255,255,255,0.06)"/>
+          <circle cx="30" cy="290" r="20" fill="#121920" stroke="#1e2d3d" stroke-width="1"/>
+          <circle id="bulb-K" class="bulb-fill" cx="30" cy="290" r="16" fill="#c084fc" filter="url(#glow-K)"/>
+          <circle cx="24" cy="284" r="4" fill="rgba(255,255,255,0.2)"/>
+          <line id="level-K" x1="16" y1="185" x2="44" y2="185" stroke="#c084fc" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <div class="slider-wrap">
+        <input type="range" id="slider-K" min="223.15" max="423.15" step="0.1" value="298.15">
+        <div class="range-labels"><span>223 K</span><span>423 K</span></div>
+      </div>
+      <div class="phase-badge" id="phase-K">TEMPLADO</div>
+    </div>
+
+  </div><!-- end thermos-row -->
+
+  <!-- ══ MANUAL INPUT PANEL ══════════════════════════════════ -->
+  <div class="manual-panel">
+    <div class="panel-title">✏ Entrada manual de precisión</div>
+    <div class="inputs-row">
+      <div class="input-group celsius">
+        <label>Celsius (°C)</label>
+        <input type="number" id="input-C" value="25" step="0.01" placeholder="ej: 100">
+      </div>
+      <div class="input-group fahrenheit">
+        <label>Fahrenheit (°F)</label>
+        <input type="number" id="input-F" value="77" step="0.01" placeholder="ej: 212">
+      </div>
+      <div class="input-group kelvin">
+        <label>Kelvin (K)</label>
+        <input type="number" id="input-K" value="298.15" step="0.01" placeholder="ej: 373.15">
+      </div>
+    </div>
+    <button class="apply-btn" id="apply-btn">⟳ APLICAR CONVERSIÓN</button>
+    <p class="hint">Escribe en cualquier campo y presiona Enter · Los demás se actualizan solos</p>
+  </div>
+
+  <!-- ══ FOOTER ══════════════════════════════════════════════ -->
+  <footer>
+    <p>CONVERTIDOR DE TEMPERATURA · Celsius · Fahrenheit · Kelvin</p>
+    <p style="margin-top:6px">Hecho con HTML + CSS + JS · Sin dependencias · <a href="#">Ver en GitHub</a></p>
+  </footer>
+
+</div><!-- end wrapper -->
+
+<script>
+// ══════════════════════════════════════════════════════════
+//  CONVERSIONES
+// ══════════════════════════════════════════════════════════
+const cToF = c => c * 9 / 5 + 32;
+const cToK = c => c + 273.15;
+const fToC = f => (f - 32) * 5 / 9;
+const kToC = k => k - 273.15;
+
+// ══════════════════════════════════════════════════════════
+//  RANGOS
+// ══════════════════════════════════════════════════════════
+const RANGES = {
+  C: { min: -50,    max: 150    },
+  F: { min: -58,    max: 302    },
+  K: { min: 223.15, max: 423.15 },
+};
+
+// Tube drawing constants
+const TUBE_TOP   = 10;
+const TUBE_BOT   = 260;   // where tube meets bulb
+const TUBE_RANGE = TUBE_BOT - TUBE_TOP;  // 250px
+
+// ══════════════════════════════════════════════════════════
+//  MERCURY & PHASE COLOR
+// ══════════════════════════════════════════════════════════
+function mercuryColor(celsius) {
+  if (celsius <= 0)   return ['#60a5fa','#bfdbfe'];  // blue
+  if (celsius <= 20)  return ['#34d399','#a7f3d0'];  // green
+  if (celsius <= 37)  return ['#fbbf24','#fde68a'];  // yellow
+  if (celsius <= 60)  return ['#fb923c','#fed7aa'];  // orange
+  return               ['#ef4444','#fca5a5'];         // red
+}
+
+function phaseLabel(celsius) {
+  if (celsius <= -40) return { text:'CONGELACIÓN EXTREMA', col:'#93c5fd' };
+  if (celsius <= 0)   return { text:'BAJO CERO',           col:'#60a5fa' };
+  if (celsius <= 15)  return { text:'FRÍO',                col:'#7dd3fc' };
+  if (celsius <= 25)  return { text:'TEMPLADO',            col:'#34d399' };
+  if (celsius <= 37)  return { text:'CÁLIDO',              col:'#fbbf24' };
+  if (celsius <= 60)  return { text:'CALIENTE',            col:'#fb923c' };
+  if (celsius <= 100) return { text:'MUY CALIENTE',        col:'#f97316' };
+  return                     { text:'EXTREMO',             col:'#ef4444' };
+}
+
+// ══════════════════════════════════════════════════════════
+//  DRAW TICK MARKS
+// ══════════════════════════════════════════════════════════
+function drawTicks(scale) {
+  const g = document.getElementById(`ticks-${scale}`);
+  g.innerHTML = '';
+  const steps = 10;
+  for (let i = 0; i <= steps; i++) {
+    const y = TUBE_TOP + (i / steps) * TUBE_RANGE;
+    const len = (i % 2 === 0) ? 10 : 5;
+    const line = document.createElementNS('http://www.w3.org/2000/svg','line');
+    line.setAttribute('x1', 38); line.setAttribute('y1', y);
+    line.setAttribute('x2', 38 + len); line.setAttribute('y2', y);
+    g.appendChild(line);
+  }
+}
+['C','F','K'].forEach(drawTicks);
+
+// ══════════════════════════════════════════════════════════
+//  UPDATE THERMOMETER VISUAL
+// ══════════════════════════════════════════════════════════
+function updateThermo(scale, value) {
+  const { min, max } = RANGES[scale];
+  const fraction = Math.max(0, Math.min(1, (value - min) / (max - min)));
+
+  const fillH = Math.max(2, fraction * TUBE_RANGE);
+  const fillY = TUBE_BOT - fillH;
+
+  // Get celsius for color
+  let celsius = value;
+  if (scale === 'F') celsius = fToC(value);
+  if (scale === 'K') celsius = kToC(value);
+  const [col1, col2] = mercuryColor(celsius);
+
+  // Mercury rect
+  const merc = document.getElementById(`mercury-${scale}`);
+  merc.setAttribute('y',      fillY);
+  merc.setAttribute('height', fillH);
+
+  // Gradient colors
+  document.getElementById(`mgL-${scale}`).setAttribute('stop-color', col1);
+  document.getElementById(`mgR-${scale}`).setAttribute('stop-color', col2);
+
+  // Bulb color
+  document.getElementById(`bulb-${scale}`).setAttribute('fill', col1);
+
+  // Level line
+  const lvl = document.getElementById(`level-${scale}`);
+  lvl.setAttribute('y1', fillY);
+  lvl.setAttribute('y2', fillY);
+  lvl.setAttribute('stroke', col1);
+}
+
+// ══════════════════════════════════════════════════════════
+//  UPDATE ALL DISPLAYS
+// ══════════════════════════════════════════════════════════
+let _updating = false;
+
+function updateAll(celsius, source) {
+  if (_updating) return;
+  _updating = true;
+
+  // Clamp to Celsius range
+  celsius = Math.max(-50, Math.min(150, celsius));
+  const f = cToF(celsius);
+  const k = cToK(celsius);
+  const vals = { C: celsius, F: f, K: k };
+
+  ['C','F','K'].forEach(scale => {
+    const val = vals[scale];
+
+    // Value label
+    const lbl = document.getElementById(`val-${scale}`);
+    const decimals = scale === 'K' ? 2 : 1;
+    lbl.textContent = val.toFixed(decimals);
+
+    // Pop animation
+    lbl.classList.remove('pop');
+    void lbl.offsetWidth; // reflow
+    lbl.classList.add('pop');
+
+    // Slider
+    if (scale !== source) {
+      document.getElementById(`slider-${scale}`).value = val;
+    }
+
+    // Manual inputs
+    if (scale !== source) {
+      document.getElementById(`input-${scale}`).value = val.toFixed(decimals);
+    }
+
+    // Thermometer visual
+    updateThermo(scale, val);
+  });
+
+  // Phase badge (uses celsius)
+  const phase = phaseLabel(celsius);
+  ['C','F','K'].forEach(scale => {
+    const badge = document.getElementById(`phase-${scale}`);
+    badge.textContent = phase.text;
+    badge.style.color  = phase.col;
+    badge.style.borderColor = phase.col + '44';
+    badge.style.background  = phase.col + '11';
+  });
+
+  _updating = false;
+}
+
+// ══════════════════════════════════════════════════════════
+//  SLIDER EVENTS
+// ══════════════════════════════════════════════════════════
+document.getElementById('slider-C').addEventListener('input', e => {
+  const c = parseFloat(e.target.value);
+  document.getElementById('input-C').value = c.toFixed(1);
+  updateAll(c, 'C');
+});
+document.getElementById('slider-F').addEventListener('input', e => {
+  const c = fToC(parseFloat(e.target.value));
+  document.getElementById('input-F').value = parseFloat(e.target.value).toFixed(1);
+  updateAll(c, 'F');
+});
+document.getElementById('slider-K').addEventListener('input', e => {
+  const c = kToC(parseFloat(e.target.value));
+  document.getElementById('input-K').value = parseFloat(e.target.value).toFixed(2);
+  updateAll(c, 'K');
+});
+
+// ══════════════════════════════════════════════════════════
+//  MANUAL INPUT EVENTS
+// ══════════════════════════════════════════════════════════
+function applyInput(scale) {
+  const raw = parseFloat(document.getElementById(`input-${scale}`).value);
+  if (isNaN(raw)) return;
+  let celsius = raw;
+  if (scale === 'F') celsius = fToC(raw);
+  if (scale === 'K') celsius = kToC(raw);
+  // also update the same-scale slider
+  document.getElementById(`slider-${scale}`).value = raw;
+  updateAll(celsius, scale);
+}
+
+['C','F','K'].forEach(scale => {
+  const inp = document.getElementById(`input-${scale}`);
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') applyInput(scale); });
+  inp.addEventListener('change', () => applyInput(scale));
+});
+
+document.getElementById('apply-btn').addEventListener('click', () => {
+  // Try each field in order
+  for (const scale of ['C','F','K']) {
+    const v = parseFloat(document.getElementById(`input-${scale}`).value);
+    if (!isNaN(v)) { applyInput(scale); break; }
+  }
+});
+
+// ══════════════════════════════════════════════════════════
+//  INITIAL RENDER
+// ══════════════════════════════════════════════════════════
+updateAll(25, null);
+</script>
+</body>
+</html>
